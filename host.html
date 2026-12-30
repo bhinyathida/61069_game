@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Host - เฉลย 61069</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;700&family=Mali:wght@700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100dvh;
+    font-family: 'Kanit', sans-serif;
+    background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 16px;
+    gap: 14px;
+  }
+  .top-bar {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 10px 18px;
+    border-radius: 999px;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+  .badge-status {
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    background: #334155;
+    color: #e2e8f0;
+  }
+  .badge-status.playing { background: #2563eb; color: #fff; }
+  .badge-status.correct { background: #16a34a; color: #fff; }
+  .badge-status.summary { background: #d97706; color: #fff; }
+
+  .card {
+    width: 100%;
+    max-width: 440px;
+    flex: 1;
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(255, 255, 255, 0.18);
+    border-radius: 26px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+  }
+  .photo-box {
+    width: min(68vw, 260px);
+    height: min(68vw, 260px);
+    background: #ffffff;
+    border-radius: 22px;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  }
+  .photo-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 14px;
+  }
+  .name-th {
+    font-family: 'Mali', 'Kanit', sans-serif;
+    font-size: clamp(2.1rem, 9vw, 3.2rem);
+    font-weight: 700;
+    color: #fde047;
+    line-height: 1.15;
+  }
+  .name-en {
+    font-size: clamp(1.3rem, 5.5vw, 1.9rem);
+    font-weight: 500;
+    color: #93c5fd;
+  }
+  .foot {
+    font-size: 0.85rem;
+    color: #94a3b8;
+  }
+</style>
+</head>
+<body>
+  <div class="top-bar">
+    <span id="qInfo">ข้อ 0 / 10</span>
+    <span id="scoreInfo">คะแนน 0</span>
+    <span class="badge-status" id="statusBadge">รอเริ่มเกม</span>
+  </div>
+
+  <div class="card">
+    <div class="photo-box">
+      <img id="realPreview" src="" alt="รอสุ่มภาพ...">
+    </div>
+    <div class="name-th" id="nameTh">รอเริ่มเล่น...</div>
+    <div class="name-en" id="nameEn">-</div>
+  </div>
+
+  <div class="foot" id="syncInfo">กำลังเชื่อมต่อ Firebase...</div>
+
+<script>
+const FIREBASE_DB_URL = "https://YOUR-PROJECT-default-rtdb.asia-southeast1.firebasedatabase.app";
+const REAL_EXTS = ["png", "jpg", "jpeg", "PNG", "JPG", "webp"];
+
+const qInfo = document.getElementById("qInfo");
+const scoreInfo = document.getElementById("scoreInfo");
+const statusBadge = document.getElementById("statusBadge");
+const realPreview = document.getElementById("realPreview");
+const nameTh = document.getElementById("nameTh");
+const nameEn = document.getElementById("nameEn");
+const syncInfo = document.getElementById("syncInfo");
+
+let lastUpdatedAt = 0;
+let lastPlayer = "";
+
+function loadRealPhoto(name) {
+  if (!name) {
+    realPreview.src = "";
+    return;
+  }
+  let idx = 0;
+  realPreview.onerror = () => {
+    if (idx < REAL_EXTS.length) {
+      realPreview.src = `real/${name}.${REAL_EXTS[idx++]}`;
+    } else {
+      realPreview.onerror = null;
+    }
+  };
+  realPreview.src = `real/${name}.${REAL_EXTS[idx++]}`;
+}
+
+async function pollAnswer() {
+  try {
+    const res = await fetch(`${FIREBASE_DB_URL}/current.json?t=${Date.now()}`);
+    const data = await res.json();
+    syncInfo.textContent = "เชื่อมต่อแล้ว (อัปเดตอัตโนมัติ)";
+
+    if (!data) return;
+    if (data.updatedAt === lastUpdatedAt) return;
+    lastUpdatedAt = data.updatedAt || 0;
+
+    qInfo.textContent = `ข้อ ${data.q || 0} / ${data.total || 10}`;
+    scoreInfo.textContent = `คะแนน ${data.score || 0}`;
+
+    statusBadge.className = "badge-status";
+    if (data.status === "playing") {
+      statusBadge.textContent = "กำลังทาย";
+      statusBadge.classList.add("playing");
+    } else if (data.status === "correct") {
+      statusBadge.textContent = "ตอบถูก!";
+      statusBadge.classList.add("correct");
+    } else if (data.status === "summary") {
+      statusBadge.textContent = "จบรอบ";
+      statusBadge.classList.add("summary");
+    } else {
+      statusBadge.textContent = "รอเริ่มเกม";
+    }
+
+    if (data.th) {
+      nameTh.textContent = data.th;
+      nameEn.textContent = data.en || data.th;
+      if (data.th !== lastPlayer) {
+        lastPlayer = data.th;
+        loadRealPhoto(data.th);
+      }
+    } else {
+      nameTh.textContent = "รอสุ่มภาพ...";
+      nameEn.textContent = "-";
+      lastPlayer = "";
+      realPreview.src = "";
+    }
+  } catch (e) {
+    syncInfo.textContent = "ขาดการเชื่อมต่อ กำลังลองใหม่...";
+  }
+}
+
+setInterval(pollAnswer, 600);
+pollAnswer();
+</script>
+</body>
+</html>
