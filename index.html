@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="th">
-<link rel="icon" type="image/png" href="61069_icon.png">
-<link rel="apple-touch-icon" href="61069_icon.png">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>61069 ใครเอ่ย?</title>
+<link rel="icon" type="image/png" href="EP%20logo%20new.png">
+<link rel="apple-touch-icon" href="EP%20logo%20new.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700&family=Mali:wght@600;700&display=swap" rel="stylesheet">
@@ -1182,6 +1182,29 @@ let soundOn = true;
 let audioCtx = null;
 let userExitedFullscreen = false;
 
+// =========================================================
+// เชื่อมต่อ Firebase เพื่อส่งคำตอบไปที่มือถือผู้ควบคุม (host.html)
+// =========================================================
+const FIREBASE_DB_URL = "https://game-a17e1-default-rtdb.asia-southeast1.firebasedatabase.app";
+
+function sendToHost(status = "playing") {
+  if (!FIREBASE_DB_URL) return;
+  const payload = {
+    th: currentPlayer || "",
+    en: currentPlayer ? (EN_NAMES[currentPlayer] || currentPlayer) : "",
+    q: currentQuestion,
+    total: ROUND_SIZE,
+    score: score,
+    status: status,
+    updatedAt: Date.now()
+  };
+  fetch(`${FIREBASE_DB_URL}/current.json`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  }).catch(() => {});
+}
+
 // ฟังก์ชันเอฟเฟกต์ขยับไปมาและเด้งเมื่อค่าเปลี่ยน
 function animatePill(pillEl) {
   pillEl.classList.remove("pill-animate");
@@ -1241,6 +1264,7 @@ btnSound.innerHTML = SVG_SOUND_ON;
 btnFullscreen.innerHTML = SVG_EXPAND;
 applyLanguage();
 setImgWithFallback(cartoonImg, "cartoon", PLAYER_NAMES[0], CARTOON_EXTS);
+sendToHost("waiting");
 
 // พยายามเปิดเต็มหน้าจอตั้งแต่หน้าแรกเป็นค่าเริ่มต้น
 enterFullscreen();
@@ -1528,10 +1552,12 @@ function startNewRound() {
   goodbyeOverlay.classList.remove("open");
   score = 0;
   currentQuestion = 0;
+  currentPlayer = null;
   scoreText.textContent = I18N[currentLang].scoreLabel(score);
   qText.textContent = I18N[currentLang].qLabel(0, ROUND_SIZE);
   animatePill(scorePill);
   animatePill(qPill);
+  sendToHost("waiting");
   prepareDeck();
   nextQuestion();
 }
@@ -1539,6 +1565,8 @@ function startNewRound() {
 function quitGame() {
   stopTimer();
   clearAutoNext();
+  currentPlayer = null;
+  sendToHost("waiting");
   summaryModal.classList.remove("open");
   goodbyeText.textContent = I18N[currentLang].goodbye;
   goodbyeOverlay.classList.add("open");
@@ -1587,6 +1615,7 @@ function nextQuestion() {
       isShuffling = false;
       updateButtons({ playing: true });
       startTimer(true);
+      sendToHost("playing");
     }
   }
   step();
@@ -1599,6 +1628,7 @@ function showSummary() {
   const t = I18N[currentLang];
   summaryTitle.textContent = t.summaryTitle;
   finalScore.textContent = `${score} / ${ROUND_SIZE}`;
+  sendToHost("summary");
   if (score >= 8) {
     finalMsg.textContent = t.summaryHigh;
     launchConfetti();
@@ -1626,6 +1656,7 @@ btnCorrect.addEventListener("click", () => {
   isRevealed = true;
   score++;
   scoreText.textContent = I18N[currentLang].scoreLabel(score);
+  sendToHost("correct");
   animatePill(scorePill);
   answerName.textContent = getDisplayName(currentPlayer);
   updateButtons({ playing: false });
