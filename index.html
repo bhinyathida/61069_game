@@ -820,7 +820,7 @@
       </div>
     </div>
 
-    <!-- นาฬิกาจับเวลาโดนัท 10 วินาที -->
+    <!-- นาฬิกาจับเวลาโดนัท 15 วินาที -->
     <div class="timer-panel">
       <div class="donut-wrap">
         <svg class="donut-svg" viewBox="0 0 120 120">
@@ -988,6 +988,7 @@ preloadTitleEn.src = "game_name_En.png";
 let currentLang = "th";
 
 const CARTOON_EXTS = ["jpg", "png", "jpeg", "JPG", "PNG", "webp"];
+const CARTOON_SET2_EXTS = ["png", "PNG"];
 const REAL_EXTS = ["png", "jpg", "jpeg", "PNG", "JPG", "webp"];
 
 function setImgWithFallback(imgEl, folder, name, exts) {
@@ -1005,18 +1006,73 @@ function setImgWithFallback(imgEl, folder, name, exts) {
   imgEl.src = `${folder}/${name}.${exts[idx++]}`;
 }
 
-// โหลดภาพทั้งหมดล่วงหน้าอัตโนมัติ
+// ตรวจสอบไฟล์ที่มีอยู่จริงแล้วเก็บลง array เพื่อใช้สุ่มผสมชุด 1 และชุด 2
+const availableCartoons = {};
 const preloadedCartoons = [];
 const preloadedReals = [];
-PLAYER_NAMES.forEach(name => {
-  const cImg = new Image();
-  setImgWithFallback(cImg, "cartoon", name, CARTOON_EXTS);
-  preloadedCartoons.push(cImg);
 
+function preloadWithFallback(folder, name, exts, onFound) {
+  let idx = 0;
+  const img = new Image();
+  img.onload = () => {
+    if (onFound) onFound(img.src);
+  };
+  img.onerror = () => {
+    if (idx < exts.length) {
+      img.src = `${folder}/${name}.${exts[idx++]}`;
+    } else {
+      img.onerror = null;
+    }
+  };
+  img.src = `${folder}/${name}.${exts[idx++]}`;
+  return img;
+}
+
+PLAYER_NAMES.forEach(name => {
+  availableCartoons[name] = [];
+
+  // โหลดภาพการ์ตูนชุดที่ 1 (cartoon/ชื่อ.ext)
+  const cImg1 = preloadWithFallback("cartoon", name, CARTOON_EXTS, (src) => {
+    if (!availableCartoons[name].includes(src)) {
+      availableCartoons[name].push(src);
+    }
+  });
+  preloadedCartoons.push(cImg1);
+
+  // โหลดภาพการ์ตูนชุดที่ 2 (cartoon/ชื่อ-2.png) ถ้ามีไฟล์จะถูกเพิ่มเข้าตัวเลือกการสุ่มอัตโนมัติ
+  const cImg2 = preloadWithFallback("cartoon", `${name}-2`, CARTOON_SET2_EXTS, (src) => {
+    if (!availableCartoons[name].includes(src)) {
+      availableCartoons[name].push(src);
+    }
+  });
+  preloadedCartoons.push(cImg2);
+
+  // โหลดภาพจริงสำหรับเฉลย
   const rImg = new Image();
   setImgWithFallback(rImg, "real", name, REAL_EXTS);
   preloadedReals.push(rImg);
 });
+
+// สุ่มเลือกระหว่างภาพการ์ตูนชุดที่ 1 และชุดที่ 2 ของตัวละครนั้นๆ
+function setCartoonRandom(imgEl, name) {
+  const list = availableCartoons[name];
+  if (list && list.length > 0) {
+    const chosen = list[Math.floor(Math.random() * list.length)];
+    imgEl.alt = "";
+    imgEl.onerror = () => setImgWithFallback(imgEl, "cartoon", name, CARTOON_EXTS);
+    imgEl.src = chosen;
+    return;
+  }
+
+  // กรณีเริ่มเกมเร็วก่อน preload เสร็จ: สุ่มลองชุด 2 ก่อน 50% หากไม่พบจะ fallback ไปชุด 1 อัตโนมัติ
+  if (Math.random() < 0.5) {
+    imgEl.alt = "";
+    imgEl.onerror = () => setImgWithFallback(imgEl, "cartoon", name, CARTOON_EXTS);
+    imgEl.src = `cartoon/${name}-2.png`;
+  } else {
+    setImgWithFallback(imgEl, "cartoon", name, CARTOON_EXTS);
+  }
+}
 
 // =========================================================
 // สร้าง SVG ดอกไม้ 5 กลีบแบบเนื้อเดียว (ไม่เห็นเส้นกลีบซ้อนกัน)
@@ -1478,12 +1534,12 @@ function updateTimerUI() {
   const ratio = Math.max(0, timeLeft / TIME_LIMIT);
   donutRing.style.strokeDashoffset = CIRCUMFERENCE * (1 - ratio);
   if (timeLeft <= 5) {
-  	donutRing.style.stroke = "#ef4444"; // แดงเมื่อเหลือ 5 วินาที
-} else if (timeLeft <= 10) {
-  donutRing.style.stroke = "#f59e0b"; // ส้มเมื่อเหลือ 10 วินาที
-} else {
-  donutRing.style.stroke = "#fb7185";
-}
+    donutRing.style.stroke = "#ef4444"; // แดงเมื่อเหลือ 5 วินาที
+  } else if (timeLeft <= 10) {
+    donutRing.style.stroke = "#f59e0b"; // ส้มเมื่อเหลือ 10 วินาที
+  } else {
+    donutRing.style.stroke = "#fb7185";
+  }
 }
 
 function stopTimer() {
@@ -1530,7 +1586,7 @@ function startTimer(reset = true) {
 }
 
 // =========================================================
-// สุ่มภาพแบบรูเล็ตเร็ว
+// สุ่มภาพแบบรูเล็ตเร็ว (ผสมภาพชุด 1 และชุด 2)
 // =========================================================
 function shuffleArray(arr) {
   const copy = [...arr];
@@ -1602,13 +1658,13 @@ function nextQuestion() {
   function step() {
     if (ticks < maxTicks) {
       const randName = PLAYER_NAMES[Math.floor(Math.random() * PLAYER_NAMES.length)];
-      setImgWithFallback(cartoonImg, "cartoon", randName, CARTOON_EXTS);
+      setCartoonRandom(cartoonImg, randName);
       playTone(380 + ticks * 25, 0.035, "sine", 0.06);
       ticks++;
       const delay = ticks < 9 ? 55 : 55 + (ticks - 8) * 35;
       setTimeout(step, delay);
     } else {
-      setImgWithFallback(cartoonImg, "cartoon", currentPlayer, CARTOON_EXTS);
+      setCartoonRandom(cartoonImg, currentPlayer);
       setImgWithFallback(realImg, "real", currentPlayer, REAL_EXTS);
       answerName.textContent = getDisplayName(currentPlayer);
       flipCard.classList.remove("shuffling");
