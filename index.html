@@ -829,7 +829,7 @@
                   stroke-dasharray="314.16" stroke-dashoffset="0"></circle>
         </svg>
         <div class="donut-center">
-          <div class="timer-num" id="timerNum">10</div>
+          <div class="timer-num" id="timerNum">15</div>
           <div class="timer-unit" id="timerUnit">วินาที</div>
         </div>
       </div>
@@ -919,7 +919,7 @@ function getDisplayName(thaiName) {
 }
 
 const ROUND_SIZE = 10;
-const TIME_LIMIT = 10;
+const TIME_LIMIT = 15;
 const CIRCUMFERENCE = 2 * Math.PI * 50; // 314.16
 const NEXT_DELAY_CORRECT = 1800; // รอ 1.8 วินาทีให้ดูเฉลยรูปจริงหลังตอบถูก
 const NEXT_DELAY_TIMEOUT = 1200; // รอ 1.2 วินาทีเมื่อหมดเวลาแล้วเลื่อนไปข้อถัดไป
@@ -1471,19 +1471,19 @@ function showFeedback(text, type, duration = 1400) {
 }
 
 // =========================================================
-// จับเวลา 10 วินาที
+// จับเวลา 15 วินาที
 // =========================================================
 function updateTimerUI() {
   timerNum.textContent = Math.max(0, Math.ceil(timeLeft));
   const ratio = Math.max(0, timeLeft / TIME_LIMIT);
   donutRing.style.strokeDashoffset = CIRCUMFERENCE * (1 - ratio);
-  if (timeLeft <= 3) {
-    donutRing.style.stroke = "#ef4444";
-  } else if (timeLeft <= 6) {
-    donutRing.style.stroke = "#f59e0b";
-  } else {
-    donutRing.style.stroke = "#fb7185";
-  }
+  if (timeLeft <= 5) {
+  	donutRing.style.stroke = "#ef4444"; // แดงเมื่อเหลือ 5 วินาที
+} else if (timeLeft <= 10) {
+  donutRing.style.stroke = "#f59e0b"; // ส้มเมื่อเหลือ 10 วินาที
+} else {
+  donutRing.style.stroke = "#fb7185";
+}
 }
 
 function stopTimer() {
